@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Alerts Demo - NestJS</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">Bash Stock Alerts</h1>
+                    <p class="text-sm text-gray-500">Find out when your favorite products are back in stock!</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- <div id="connection-status" class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-red-500 rounded-full" id="status-dot"></div>
+                        <span class="text-sm" id="status-text">Disconnected</span>
+                    </div> -->
+                    <button onclick="showCustomerModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                        <i class="fas fa-user-plus mr-2"></i>Add Customer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Customer Selection & Profile -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+                    <h2 class="text-lg font-semibold mb-4">👤 Customer Profile</h2>
+                    <div id="customer-selection">
+                        <select id="customer-select" class="w-full p-3 border border-gray-300 rounded-lg" onchange="selectCustomer()">
+                            <option value="">Select a customer...</option>
+                        </select>
+                        <div id="customer-info" class="mt-4 hidden">
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <h3 id="customer-name" class="font-semibold text-gray-900"></h3>
+                                <p id="customer-email" class="text-gray-600 text-sm"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Customer Alerts -->
+                <div class="bg-white rounded-xl shadow-sm p-6">
+                    <h3 class="text-lg font-semibold mb-4">Your Alerts</h3>
+                    <div id="customer-alerts" class="space-y-3">
+                        <div class="text-gray-500 text-sm">Select a customer to view alerts</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Grid -->
+            <div class="lg:col-span-2">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-semibold">🛍️ Available Products</h2>
+                    <button onclick="addSampleProducts()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+                        <i class="fas fa-plus mr-2"></i>Add Sample Products
+                    </button>
+                </div>
+                
+                <div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Products will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Notifications Panel -->
+    <div class="fixed bottom-4 right-4 w-80">
+        <div class="bg-white rounded-xl shadow-lg border p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-gray-900">Live Updates</h3>
+                <button onclick="clearNotifications()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="notifications-feed" class="space-y-2 max-h-64 overflow-y-auto">
+                <div class="text-gray-500 text-sm">Waiting for updates...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Modal -->
+    <div id="customer-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl p-6 w-full max-w-md">
+                <h3 class="text-lg font-semibold mb-4">Add New Customer</h3>
+                <form id="customer-form" onsubmit="createCustomer(event)">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium mb-2">Name</label>
+                        <input type="text" id="customer-name-input" class="w-full p-3 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium mb-2">Email</label>
+                        <input type="email" id="customer-email-input" class="w-full p-3 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium mb-2">Phone (Optional)</label>
+                        <input type="tel" id="customer-phone-input" class="w-full p-3 border border-gray-300 rounded-lg">
+                    </div>
+                    <div class="flex space-x-3">
+                        <button type="button" onclick="hideCustomerModal()" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            Create Customer
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-3"></div>
+
+    <script>
+        // Global state
+        let socket = null;
+        let currentCustomer = null;
+        let products = [];
+        let customers = [];
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initializeSocket();
+            await loadCustomers();
+            await loadProducts();
+        });
+
+        // Socket initialization
+        async function initializeSocket() {
+            socket = io('http://localhost:3000/inventory-alerts');
+            
+            socket.on('connect', () => {
+                updateConnectionStatus(true);
+                addNotification('Connected to server', 'success');
+            });
+
+            socket.on('disconnect', () => {
+                updateConnectionStatus(false);
+                addNotification('Disconnected from server', 'error');
+            });
+
+            socket.on('stock-update', (data) => {
+                addNotification(`Stock Update: ${data.productId} - ${data.isAvailable ? 'In Stock' : 'Out of Stock'}`, 'info');
+                updateProductStock(data.productId, data.isAvailable);
+            });
+
+            socket.on('alert-triggered', (data) => {
+                addNotification(`Alert: ${data.message}`, 'success');
+                if (currentCustomer) {
+                    loadCustomerAlerts();
+                }
+            });
+
+            socket.on('subscription-confirmed', (data) => {
+                addNotification(`Subscribed: ${data.message}`, 'success');
+            });
+        }
+
+        // Connection status
+        function updateConnectionStatus(connected) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            
+            if (connected) {
+                dot.className = 'w-3 h-3 bg-green-500 rounded-full';
+                text.textContent = 'Connected';
+            } else {
+                dot.className = 'w-3 h-3 bg-red-500 rounded-full';
+                text.textContent = 'Disconnected';
+            }
+        }
+
+        // Customer management
+        async function loadCustomers() {
+            try {
+                const response = await fetch('/customers');
+                customers = await response.json();
+                renderCustomerSelect();
+            } catch (error) {
+                showToast('Failed to load customers', 'error');
+            }
+        }
+
+        function renderCustomerSelect() {
+            const select = document.getElementById('customer-select');
+            select.innerHTML = '<option value="">Select a customer...</option>';
+            
+            customers.forEach(customer => {
+                const option = document.createElement('option');
+                option.value = customer.id;
+                option.textContent = `${customer.name} (${customer.email})`;
+                select.appendChild(option);
+            });
+        }
+
+        function selectCustomer() {
+            const select = document.getElementById('customer-select');
+            const customerId = select.value;
+            
+            if (customerId) {
+                currentCustomer = customers.find(c => c.id === customerId);
+                showCustomerInfo();
+                loadCustomerAlerts();
+                
+                // Subscribe to customer alerts via WebSocket
+                socket.emit('subscribe-customer-alerts', { customerId });
+            } else {
+                currentCustomer = null;
+                hideCustomerInfo();
+            }
+        }
+
+        function showCustomerInfo() {
+            if (!currentCustomer) return;
+            
+            document.getElementById('customer-name').textContent = currentCustomer.name;
+            document.getElementById('customer-email').textContent = currentCustomer.email;
+            document.getElementById('customer-info').classList.remove('hidden');
+        }
+
+        function hideCustomerInfo() {
+            document.getElementById('customer-info').classList.add('hidden');
+            document.getElementById('customer-alerts').innerHTML = '<div class="text-gray-500 text-sm">Select a customer to view alerts</div>';
+        }
+
+        async function loadCustomerAlerts() {
+            if (!currentCustomer) return;
+            
+            try {
+                const response = await fetch(`/inventory-alerts/customer/${currentCustomer.id}`);
+                const alerts = await response.json();
+                renderCustomerAlerts(alerts);
+            } catch (error) {
+                console.error('Failed to load customer alerts:', error);
+            }
+        }
+
+        function renderCustomerAlerts(alerts) {
+            const container = document.getElementById('customer-alerts');
+            
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-sm">No active alerts</div>';
+                return;
+            }
+
+            container.innerHTML = alerts.map(alert => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex-1">
+                        <div class="font-medium text-sm">${alert.type}</div>
+                        <div class="text-xs text-gray-600">${alert.productId}</div>
+                    </div>
+                    <button onclick="removeAlert('${alert.id}')" class="text-red-600 hover:text-red-800">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Product management
+        async function loadProducts() {
+            try {
+                const response = await fetch('/products');
+                products = await response.json();
+                renderProducts();
+            } catch (error) {
+                showToast('Failed to load products', 'error');
+            }
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('products-grid');
+            
+            if (products.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <div class="text-gray-500 text-lg mb-4">No products available</div>
+                        <button onclick="addSampleProducts()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700">
+                            Add Sample Products
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = products.map(product => `
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <img src="${product.imageUrl || 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400'}" 
+                         alt="${product.name}" class="w-full h-48 object-cover">
+                    <div class="p-6">
+                        <h3 class="font-semibold text-lg mb-2">${product.name}</h3>
+                        <p class="text-gray-600 text-sm mb-4">${product.description || 'No description available'}</p>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-2xl font-bold text-green-600">$${product.price}</span>
+                            <span class="px-3 py-1 rounded-full text-sm ${product.stockQuantity > 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${product.stockQuantity > 0 ? 'In Stock' : 'Out of Stock'}
+                            </span>
+                        </div>
+                        <div class="space-y-3">
+                            <button onclick="subscribeToProduct('${product.id}')" 
+                                    class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition ${!currentCustomer ? 'opacity-50 cursor-not-allowed' : ''}"
+                                    ${!currentCustomer ? 'disabled' : ''}>
+                                <i class="fas fa-bell mr-2"></i>Subscribe to Alerts
+                            </button>
+                            <button onclick="simulateStockChange('${product.id}', ${product.stockQuantity === 0})" 
+                                    class="w-full bg-gray-600 text-white py-2 px-4 rounded-lg hover:bg-gray-700 transition">
+                                <i class="fas fa-sync mr-2"></i>Simulate Stock Change
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Alert management
+        async function subscribeToProduct(productId) {
+            if (!currentCustomer) {
+                showToast('Please select a customer first', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/inventory-alerts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: currentCustomer.id,
+                        productId: productId,
+                        type: 'RESTOCK',
+                        preference: {
+                            emailEnabled: true,
+                            pushEnabled: true
+                        }
+                    })
+                });
+
+                if (response.ok) {
+                    showToast('Alert subscription created!', 'success');
+                    loadCustomerAlerts();
+                    
+                    // Subscribe to product updates via WebSocket
+                    socket.emit('subscribe-product-alerts', { productId });
+                } else {
+                    const error = await response.json();
+                    showToast(error.message || 'Failed to create alert', 'error');
+                }
+            } catch (error) {
+                showToast('Failed to create alert', 'error');
+            }
+        }
+
+        async function removeAlert(alertId) {
+            try {
+                const response = await fetch(`/inventory-alerts/${alertId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showToast('Alert removed', 'success');
+                    loadCustomerAlerts();
+                } else {
+                    showToast('Failed to remove alert', 'error');
+                }
+            } catch (error) {
+                showToast('Failed to remove alert', 'error');
+            }
+        }
+
+        // Simulation functions
+        async function simulateStockChange(productId, makeAvailable) {
+            const product = products.find(p => p.id === productId);
+            const newQuantity = makeAvailable ? 10 : 0;
+            
+            try {
+                const response = await fetch(`/products/${productId}/stock`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantity: newQuantity })
+                });
+
+                if (response.ok) {
+                    showToast(`Stock updated for ${product.name}`, 'success');
+                    await loadProducts();
+                } else {
+                    showToast('Failed to update stock', 'error');
+                }
+            } catch (error) {
+                showToast('Failed to update stock', 'error');
+            }
+        }
+
+        function updateProductStock(productId, isAvailable) {
+            const productIndex = products.findIndex(p => p.id === productId);
+            if (productIndex !== -1) {
+                products[productIndex].stockQuantity = isAvailable ? 10 : 0;
+                renderProducts();
+            }
+        }
+
+        // Sample data
+        async function addSampleProducts() {
+            const sampleProducts = [
+                {
+                    name: 'Wireless Headphones',
+                    description: 'Premium noise-canceling wireless headphones',
+                    price: 199.99,
+                    stockQuantity: 0,
+                    imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400'
+                },
+                {
+                    name: 'Smart Watch',
+                    description: 'Fitness tracking smartwatch with heart rate monitor',
+                    price: 299.99,
+                    stockQuantity: 5,
+                    imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'
+                },
+                {
+                    name: 'Laptop Stand',
+                    description: 'Ergonomic aluminum laptop stand',
+                    price: 49.99,
+                    stockQuantity: 0,
+                    imageUrl: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400'
+                },
+                {
+                    name: 'USB-C Hub',
+                    description: 'Multi-port USB-C hub with 4K HDMI',
+                    price: 79.99,
+                    stockQuantity: 3,
+                    imageUrl: 'https://images.unsplash.com/photo-1609081219090-a6d81d3085bf?w=400'
+                }
+            ];
+
+            try {
+                for (const product of sampleProducts) {
+                    await fetch('/products', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(product)
+                    });
+                }
+                
+                showToast('Sample products added!', 'success');
+                await loadProducts();
+            } catch (error) {
+                showToast('Failed to add sample products', 'error');
+            }
+        }
+
+        // Modal functions
+        function showCustomerModal() {
+            document.getElementById('customer-modal').classList.remove('hidden');
+        }
+
+        function hideCustomerModal() {
+            document.getElementById('customer-modal').classList.add('hidden');
+            document.getElementById('customer-form').reset();
+        }
+
+        async function createCustomer(event) {
+            event.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('customer-name-input').value,
+                email: document.getElementById('customer-email-input').value,
+                phone: document.getElementById('customer-phone-input').value
+            };
+
+            try {
+                const response = await fetch('/customers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    showToast('Customer created successfully!', 'success');
+                    hideCustomerModal();
+                    await loadCustomers();
+                } else {
+                    const error = await response.json();
+                    showToast(error.message || 'Failed to create customer', 'error');
+                }
+            } catch (error) {
+                showToast('Failed to create customer', 'error');
+            }
+        }
+
+        // Notifications
+        function addNotification(message, type = 'info') {
+            const container = document.getElementById('notifications-feed');
+            const notification = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-50 text-green-800 border-green-200',
+                error: 'bg-red-50 text-red-800 border-red-200',
+                info: 'bg-blue-50 text-blue-800 border-blue-200'
+            };
+
+            notification.className = `p-3 rounded-lg text-sm border ${colors[type] || colors.info}`;
+            notification.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">${message}</div>
+                    <div class="text-xs opacity-75 ml-2">${new Date().toLocaleTimeString()}</div>
+                </div>
+            `;
+            
+            // Remove the placeholder if it exists
+            if (container.children.length === 1 && container.children[0].textContent.includes('Waiting for updates')) {
+                container.innerHTML = '';
+            }
+            
+            container.insertBefore(notification, container.firstChild);
+            
+            // Keep only last 10 notifications
+            while (container.children.length > 10) {
+                container.removeChild(container.lastChild);
+            }
+        }
+
+        function clearNotifications() {
+            document.getElementById('notifications-feed').innerHTML = '<div class="text-gray-500 text-sm">Waiting for updates...</div>';
+        }
+
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-600',
+                error: 'bg-red-600',
+                info: 'bg-blue-600'
+            };
+
+            toast.className = `p-4 text-white rounded-lg shadow-xl transition-all duration-300 transform opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <p class="font-medium">${message}</p>
+            `;
+
+            container.appendChild(toast);
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+                toast.classList.add('opacity-100', 'translate-y-0');
+            }, 10);
+
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+                toast.addEventListener('transitionend', () => toast.remove());
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

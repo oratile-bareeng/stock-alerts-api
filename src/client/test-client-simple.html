@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock Alerts - Test Client</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h1 class="text-3xl font-bold mb-2">Stock Alerts</h1>
+            <p class="text-gray-600">Find out when your favorite products are back in stock!</p>
+            <div class="mt-4">
+                <span id="status" class="ml-2 px-3 py-1 rounded-full text-white bg-red-500">Disconnected</span>
+            </div>
+        </div>
+
+        <!-- Notification Dialog -->
+        <div id="notification-dialog" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-2xl max-w-md mx-4 transform transition-all overflow-hidden">
+                <div class="bg-gradient-to-r from-green-500 to-green-600 p-4">
+                    <div class="flex items-center text-white">
+                        <div class="bg-white bg-opacity-20 rounded-full p-2 mr-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                        <h2 class="text-xl font-bold">Back in Stock!</h2>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <div class="flex items-start mb-4">
+                        <img id="notification-product-image" src="" alt="Product" class="w-20 h-20 object-cover rounded-lg mr-4">
+                        <div class="flex-1">
+                            <h3 id="notification-product-name" class="text-lg font-bold text-gray-900 mb-1"></h3>
+                            <p class="text-gray-600 text-sm" id="notification-product-id"></p>
+                        </div>
+                    </div>
+
+                    <p class="text-gray-700 mb-4" id="notification-message">
+                        The product you've been waiting for is now available. Get it before it's gone!
+                    </p>
+
+                    <div class="flex space-x-3">
+                        <button onclick="closeNotification()" class="flex-1 bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 font-semibold transition-colors">
+                            Shop Now
+                        </button>
+                        <button onclick="closeNotification()" class="bg-gray-200 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-300 font-semibold transition-colors">
+                            Later
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-lg shadow p-6">
+                <img class="w-full h-48 object-cover rounded mb-4" 
+                     src="https://images.unsplash.com/photo-1542272604-787c3835535d?w=400" 
+                     alt="Premium Jeans">
+                <h3 class="text-xl font-bold mb-2">Premium Jeans</h3>
+                <p class="text-gray-600 mb-2">Product ID: product-123</p>
+                <div class="mb-4">
+                    <span class="px-4 py-2 rounded-full text-white" id="stock-status">
+                        Checking...
+                    </span>
+                </div>
+                
+                <div class="mb-4 p-3 bg-gray-50 rounded">
+                    <p class="font-semibold mb-2">Alert Preferences:</p>
+                    <label class="flex items-center mb-1">
+                        <input type="checkbox" id="email-pref" checked class="mr-2">
+                        <span>Email Notifications</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="push-pref" checked class="mr-2">
+                        <span>Push Notifications</span>
+                    </label>
+                </div>
+                
+                <button 
+                    onclick="toggleSubscription()" 
+                    id="subscription-btn"
+                    class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700">
+                    Subscribe for Alerts
+                </button>
+            </div>
+
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex justify-between items-center mb-4 cursor-pointer" onclick="toggleTestActions()">
+                    <h3 class="text-xl font-bold">Test Actions</h3>
+                    <span id="test-actions-toggle" class="text-gray-500">▼</span>
+                </div>
+                <div id="test-actions-content" class="space-y-2">
+                    <button onclick="checkConnection()" class="w-full bg-gray-600 text-white py-2 px-4 rounded hover:bg-gray-700">
+                        Check Connection
+                    </button>
+                    <button onclick="toggleStock()" id="stock-toggle-btn" class="w-full bg-green-600 text-white py-2 px-4 rounded hover:bg-green-700">
+                        Mark as IN STOCK
+                    </button>
+                    <button onclick="triggerTestAlert()" class="w-full bg-purple-600 text-white py-2 px-4 rounded hover:bg-purple-700">
+                        Test Alert Trigger
+                    </button>
+                    <button onclick="updatePreferences()" class="w-full bg-yellow-600 text-white py-2 px-4 rounded hover:bg-yellow-700">
+                        Update Preferences
+                    </button>
+                    <button onclick="clearMessages()" class="w-full bg-gray-400 text-white py-2 px-4 rounded hover:bg-gray-500">
+                        Clear Messages
+                    </button>
+                </div>
+                
+                <div class="mt-4 p-3 bg-blue-50 rounded">
+                    <p class="text-sm font-semibold">Demo Customer:</p>
+                    <p class="text-sm">John Doe</p>
+                    <p class="text-xs text-gray-600">ID: customer-123</p>
+                </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 mt-4">
+            <div class="flex justify-between items-center mb-4 cursor-pointer" onclick="toggleEventLog()">
+                <h3 class="text-xl font-bold">Event Log</h3>
+                <span id="event-log-toggle" class="text-gray-500">▼</span>
+            </div>
+            <div id="event-log-content" class="space-y-2 max-h-96 overflow-y-auto">
+                <div id="messages" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+        const PRODUCT_ID = 'product-123';
+        const CUSTOMER_ID = 'customer-123';
+
+        let socket = null;
+        let currentAlertId = null;
+
+        // Product data for notifications
+        const PRODUCT_DATA = {
+            'product-123': {
+                name: 'Premium Jeans',
+                image: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=400',
+                price: '$85.00'
+            }
+        };
+
+        function initSocket() {
+            socket = io(`${API_URL}/inventory-alerts`);
+
+            socket.on('connect', () => {
+                updateStatus('Connected', 'bg-green-500');
+                addMessage('Connected to server', 'success');
+                socket.emit('subscribe-product-alerts', { productId: PRODUCT_ID });
+                socket.emit('subscribe-customer-alerts', { customerId: CUSTOMER_ID });
+            });
+
+            socket.on('disconnect', () => {
+                updateStatus('Disconnected', 'bg-red-500');
+                addMessage('Disconnected from server', 'error');
+            });
+
+            socket.on('subscription-confirmed', (data) => {
+                console.log('Subscription confirmed:', data);
+                addMessage(`${data.message}`, 'success');
+            });
+
+            socket.on('stock-update', (data) => {
+                addMessage(`Stock Update: ${data.isAvailable ? 'IN STOCK' : 'OUT OF STOCK'}`, 'info');
+                updateStockStatus(data.isAvailable);
+            });
+
+            socket.on('alert-triggered', (data) => {
+                console.log('Alert triggered event received:', data);
+                addMessage(`ALERT TRIGGERED: ${data.message}`, 'success');
+                showNotification(data);
+            });
+
+            socket.on('connect_error', (error) => {
+                addMessage(`Connection Error: ${error.message}`, 'error');
+            });
+        }
+
+        function updateStatus(text, className) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = text;
+            statusEl.className = `ml-2 px-3 py-1 rounded-full text-white ${className}`;
+        }
+
+        function updateStockStatus(isAvailable) {
+            const stockEl = document.getElementById('stock-status');
+            if (isAvailable) {
+                stockEl.textContent = 'IN STOCK';
+                stockEl.className = 'px-4 py-2 rounded-full text-white bg-green-500';
+            } else {
+                stockEl.textContent = 'SOLD OUT';
+                stockEl.className = 'px-4 py-2 rounded-full text-white bg-red-400';
+            }
+            updateStockStatusButton(isAvailable);
+        }
+
+        function addMessage(text, type = 'info') {
+            const messagesDiv = document.getElementById('messages');
+            const msg = document.createElement('div');
+            const colors = {
+                success: 'bg-green-50 border-green-200 text-green-800',
+                error: 'bg-red-50 border-red-200 text-red-800',
+                info: 'bg-blue-50 border-blue-200 text-blue-800',
+            };
+            msg.className = `p-3 rounded border ${colors[type] || colors.info}`;
+            msg.innerHTML = `<small>${new Date().toLocaleTimeString()}</small> - ${text}`;
+            messagesDiv.insertBefore(msg, messagesDiv.firstChild);
+        }
+
+        async function checkExistingSubscription() {
+            try {
+                const response = await fetch(`${API_URL}/inventory-alerts/customer/${CUSTOMER_ID}`);
+                if (response.ok) {
+                    const alerts = await response.json();
+                    const existingAlert = alerts.find(a => a.productId === PRODUCT_ID && (!a.status || a.status === 'ACTIVE'));
+                    if (existingAlert) {
+                        currentAlertId = existingAlert.id;
+                        updateSubscriptionUI(true);
+                        addMessage('Found existing subscription', 'info');
+                    } else {
+                        updateSubscriptionUI(false);
+                    }
+                } else {
+                    updateSubscriptionUI(false);
+                }
+            } catch (error) {
+                updateSubscriptionUI(false);
+                addMessage('Error checking subscription: ' + error.message, 'error');
+            }
+        }
+
+        function updateSubscriptionUI(isSubscribed) {
+            const subscribeBtn = document.getElementById('subscription-btn');
+            if (isSubscribed) {
+                subscribeBtn.textContent = 'Unsubscribe';
+                subscribeBtn.className = 'w-full bg-gray-400 text-white py-2 px-4 rounded hover:bg-gray-500';
+            } else {
+                subscribeBtn.textContent = 'Subscribe for Alerts';
+                subscribeBtn.className = 'w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700';
+            }
+        }
+
+        async function subscribeToProduct() {
+            const emailEnabled = document.getElementById('email-pref').checked;
+            const pushEnabled = document.getElementById('push-pref').checked;
+            try {
+                const response = await fetch(`${API_URL}/inventory-alerts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: CUSTOMER_ID,
+                        productId: PRODUCT_ID,
+                        skuId: `sku-${PRODUCT_ID}`,
+                        type: 'RESTOCK',
+                        preference: {
+                            emailEnabled: emailEnabled,
+                            pushEnabled: pushEnabled,
+                        }
+                    })
+                });
+                if (response.ok) {
+                    const alert = await response.json();
+                    currentAlertId = alert.id;
+                    updateSubscriptionUI(true);
+                    addMessage(`Subscribed! Alert ID: ${alert.id}`, 'success');
+                } else {
+                    const error = await response.json();
+                    addMessage(`${error.message}`, 'error');
+                }
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function unsubscribeFromProduct() {
+            if (!currentAlertId) {
+                addMessage('No active subscription!', 'error');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/inventory-alerts/${currentAlertId}`, {
+                    method: 'DELETE',
+                });
+                if (response.status === 204 || response.ok) {
+                    addMessage(`Unsubscribed from alert ${currentAlertId}`, 'success');
+                    currentAlertId = null;
+                    updateSubscriptionUI(false);
+                } else {
+                    const error = await response.json();
+                    addMessage(`${error.message}`, 'error');
+                }
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function updatePreferences() {
+            if (!currentAlertId) {
+                addMessage('Please subscribe first!', 'error');
+                return;
+            }
+            const emailEnabled = document.getElementById('email-pref').checked;
+            const pushEnabled = document.getElementById('push-pref').checked;
+            try {
+                const response = await fetch(`${API_URL}/inventory-alerts/${currentAlertId}/preferences`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        emailEnabled: emailEnabled,
+                        pushEnabled: pushEnabled,
+                    })
+                });
+                if (response.ok) {
+                    addMessage(`Preferences updated! Email: ${emailEnabled}, Push: ${pushEnabled}`, 'success');
+                } else {
+                    const error = await response.json();
+                    addMessage(`${error.message}`, 'error');
+                }
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        function updateStockStatusButton(isAvailable) {
+            const stockBtn = document.getElementById('stock-toggle-btn');
+            if (isAvailable) {
+            stockBtn.textContent = 'Mark as SOLD OUT';
+            stockBtn.className = 'w-full bg-red-600 text-white py-2 px-4 rounded hover:bg-red-700';
+            } else {
+            stockBtn.textContent = 'Mark as IN STOCK';
+            stockBtn.className = 'w-full bg-green-600 text-white py-2 px-4 rounded hover:bg-green-700';
+            }
+        }
+
+        async function setStockAvailable() {
+            await triggerStockUpdate(true);
+        }
+
+        async function setStockUnavailable() {
+            await triggerStockUpdate(false);
+        }
+
+        async function triggerStockUpdate(isAvailable) {
+            try {
+                if (isAvailable && !currentAlertId) {
+                    addMessage('💡 TIP: Subscribe first to receive notifications when product is back in stock!', 'info');
+                }
+
+                const response = await fetch(`${API_URL}/inventory-alerts/demo/trigger-stock-update`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        productId: PRODUCT_ID,
+                        isAvailable: isAvailable
+                    })
+                });
+                const result = await response.json();
+                addMessage(`Stock update triggered: ${isAvailable ? 'IN STOCK' : 'OUT OF STOCK'}`, 'success');
+
+                if (isAvailable && currentAlertId) {
+                    addMessage('Alert should be triggered for subscribed customers...', 'info');
+                }
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function triggerTestAlert() {
+            if (!currentAlertId) {
+                addMessage('Please subscribe first!', 'error');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/inventory-alerts/demo/trigger-alert/${currentAlertId}`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                addMessage(`Test alert triggered`, 'success');
+            } catch (error) {
+                addMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        function checkConnection() {
+            if (socket && socket.connected) {
+                addMessage('Socket is connected', 'success');
+            } else {
+                addMessage('Socket is NOT connected', 'error');
+            }
+        }
+
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '';
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initSocket();
+            updateStockStatus(false);
+            checkExistingSubscription();
+        });
+
+        function toggleSubscription() {
+            if (!currentAlertId) {
+                subscribeToProduct();
+            } else {
+                unsubscribeFromProduct();
+            }
+        }
+
+        function toggleTestActions() {
+            const content = document.getElementById('test-actions-content');
+            const toggle = document.getElementById('test-actions-toggle');
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                toggle.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                toggle.textContent = '▶';
+            }
+        }
+
+        function toggleEventLog() {
+            const content = document.getElementById('event-log-content');
+            const toggle = document.getElementById('event-log-toggle');
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                toggle.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                toggle.textContent = '▶';
+            }
+        }
+
+        function toggleStock() {
+            const stockEl = document.getElementById('stock-status');
+            const isCurrentlyInStock = stockEl.textContent === 'IN STOCK';
+
+            if (isCurrentlyInStock) {
+                setStockUnavailable();
+            } else {
+                setStockAvailable();
+            }
+        }
+
+        function showNotification(data) {
+            console.log('showNotification called with data:', data);
+            const dialog = document.getElementById('notification-dialog');
+            const productImageEl = document.getElementById('notification-product-image');
+            const productNameEl = document.getElementById('notification-product-name');
+            const productIdEl = document.getElementById('notification-product-id');
+            const messageEl = document.getElementById('notification-message');
+
+            // Get product details
+            const productId = data.productId || PRODUCT_ID;
+            const product = PRODUCT_DATA[productId];
+
+            if (product) {
+                productImageEl.src = product.image;
+                productNameEl.textContent = product.name;
+                productIdEl.textContent = `${product.price}`;
+                messageEl.textContent = `Great news! ${product.name} is back in stock. Get yours before they're gone again!`;
+            } else {
+                // Fallback if product data not found
+                productImageEl.src = 'https://via.placeholder.com/80';
+                productNameEl.textContent = 'Product';
+                productIdEl.textContent = productId;
+                messageEl.textContent = 'The product you\'ve been waiting for is now available!';
+            }
+
+            console.log('Showing dialog, classList before:', dialog.classList.toString());
+            dialog.classList.remove('hidden');
+            console.log('Dialog classList after:', dialog.classList.toString());
+
+            // Optional: Play a notification sound
+            playNotificationSound();
+        }
+
+        function closeNotification() {
+            const dialog = document.getElementById('notification-dialog');
+            dialog.classList.add('hidden');
+        }
+
+        function playNotificationSound() {
+            // Create a simple beep sound using Web Audio API
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (error) {
+                // Silently fail if audio is not supported
+                console.log('Audio notification not available');
+            }
+        }
+    </script>
+</body>
+</html>

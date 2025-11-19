@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Inventory Alerts WebSocket Test</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <!-- Add this in your <head> -->
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="flex max-w-4xl mx-auto mt-10 bg-white rounded-xl shadow-md overflow-hidden">
+  <!-- Left: Product Card -->
+  <div class="w-1/2 border-r">
+    
+    <!-- <div class="max-w-md mx-auto mt-10 bg-white rounded-xl shadow-md overflow-hidden"> -->
+  <div class="md:flex">
+    <div class="md:flex-shrink-0">
+      <img class="h-48 w-full object-cover md:w-48" src="https://images.unsplash.com/photo-1600857062241-98e5dba7f214?q=80&w=1398&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Product image">
+    </div>
+    <div class="p-8">
+      <div class="uppercase tracking-wide text-sm text-indigo-500 font-semibold">Product Name</div>
+      <p class="mt-2 text-gray-500">Short product description goes here.</p>
+      <div class="mt-4">
+        <span class="inline-block px-3 py-1 rounded-full text-white bg-red-500" id="stock-status">Sold Out</span>
+      </div>
+      <form class="mt-6" id="alert-form">
+        <div class="mb-2 font-medium">Alert Preferences:</div>
+        <label class="inline-flex mt-2 w-full">
+          <span class="ml-2 text-left w-full border-red-500">Notify me when product is back in stock</span>
+        </label>
+        <button type="button" class="mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded hover:bg-indigo-700"
+        onclick="subscribeToProduct()">Subscribe for Alerts</button>
+      </form>
+    </div>
+  </div>
+<!-- </div> -->
+  </div>
+  <!-- Right: Headings and Test Actions -->
+  <div class="w-1/2 p-8">
+    <h1 class="text-2xl font-bold mb-4">Bash Inventory Alerts</h1>
+    <div id="status" class="mb-2">Disconnected</div>
+    <h3 class="font-semibold mb-2">Test Actions</h3>
+    <button class="mb-2 block" onclick="triggerTestAlert()">Trigger Test Alert</button>
+    <button class="mb-2 block" onclick="triggerStockUpdate()">Trigger Stock Update</button>
+    <button class="mb-2 block" onclick="startSimulation()">Start Demo Simulation</button>
+    <button class="mb-2 block" onclick="clearMessages()">Clear Messages</button>
+    <button class="mb-2 block" onclick="checkConnection()">Check Connection Status</button>
+  </div>
+</div>
+  <div id="messages" class="mb-4"></div>
+    <script>
+        const socket = io('http://localhost:3000/inventory-alerts');
+        const messagesDiv = document.getElementById('messages');
+        const statusDiv = document.getElementById('status');
+        let isProductAvailable = false;
+
+        socket.on('connect', () => {
+            statusDiv.innerHTML = 'Connected! :D';
+            addMessage('Connected to server');
+        });
+
+        socket.on('disconnect', () => {
+            statusDiv.innerHTML = 'Disconnected. :\'(';
+            addMessage('Disconnected from server');
+        });
+
+        socket.on('stock-update', (data) => {
+            addMessage(`Stock Update: Product ${data.productId} - Available: ${data.isAvailable}`);
+            const stockStatusEl = document.getElementById('stock-status');
+            if (stockStatusEl) {
+                const isAvailable = data.isAvailable;
+                stockStatusEl.textContent = isAvailable ? 'In Stock' : 'Sold Out';
+                
+                // Tailwind CSS classes for visual change
+                stockStatusEl.classList.remove('bg-red-500', 'bg-green-500');
+                if (isAvailable) {
+                    stockStatusEl.classList.add('bg-green-500');
+                } else {
+                    stockStatusEl.classList.add('bg-red-500');
+                }
+            }
+        });
+
+        socket.on('alert-triggered', (data) => {
+            addMessage(`Alert Triggered: ${data.message}`);
+        });
+
+        socket.on('subscription-confirmed', (data) => {
+            addMessage(`Subscription Confirmed: ${data.room} - ${data.message}`);
+        });
+
+        socket.on('system-alert', (data) => {
+            addMessage(`🚨 System Alert: ${data.message}`);
+        });
+
+        socket.on('connect_error', (error) => {
+            addMessage(`Connection Error: ${error.message}`);
+            console.error('Socket connection error:', error);
+        });
+
+        function subscribeToProduct() {
+           socket.emit('subscribe-product-alerts', { productId: 'test-product-123' });
+            addMessage('📤 Sent: Subscribe to product alerts (test-product-123)');
+        }
+
+        function addMessage(message) {
+            const div = document.createElement('div');
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function triggerTestAlert() {
+            // Trigger a demo alert event
+            fetch('/inventory-alerts/demo/trigger-alert', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    alertId: 'alert-123',
+                    customerId: 'test-customer-123',
+                    productId: 'test-product-123'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+               showToast('Triggered demo alert via API', 'success');
+                console.log('Alert triggered:', data);
+            })
+            .catch(error => {
+                showToast('Failed to trigger alert: ' + error.message, 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        function clearMessages() {
+            messagesDiv.innerHTML = '';
+        }
+
+        function checkConnection() {
+            addMessage(`🔍 Connection Status: ${socket.connected ? 'Connected' : 'Disconnected'}`);
+            addMessage(`🆔 Socket ID: ${socket.id || 'Not available'}`);
+            addMessage(`🌐 Socket URL: ${socket.io.uri}`);
+        }
+
+        function triggerStockUpdate() {
+            isProductAvailable = !isProductAvailable;
+            fetch('/inventory-alerts/demo/trigger-stock-update', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    productId: 'test-product-123',
+                    isAvailable: isProductAvailable
+                })
+            })
+            .then(response => response.json())
+            .then(response => {
+                const product = response.data;
+                showToast(`Stock updated: ${product.productId} is now ` + (product.isAvailable ? 'available' : 'sold out'), 'success');
+            })
+            .catch(error => {
+                showToast('Failed to trigger stock update: ' + error.message, 'error');
+                isProductAvailable = !isProductAvailable;
+            });
+        }
+
+        function startSimulation() {
+            fetch('/inventory-alerts/demo/start-simulation', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                addMessage('🎬 Started demo simulation - events will trigger automatically');
+            })
+            .catch(error => {
+                addMessage('Failed to start simulation: ' + error.message);
+            });
+        }
+    
+        /**
+ * Creates and displays a Tailwind CSS toast notification.
+ * @param {string} message The text content of the toast.
+ * @param {'success'|'error'} type The type of toast ('success' or 'error') to apply specific styling.
+ */
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toast-container');
+    if (!container) return; // Exit if container not found
+
+    // 1. Determine classes based on type
+    let bgColor = '';
+    if (type === 'success') {
+        bgColor = 'bg-green-500';
+    } else if (type === 'error') {
+        bgColor = 'bg-red-600';
+    } else {
+        bgColor = 'bg-gray-800';
+    }
+
+    // 2. Create the toast element
+    const toast = document.createElement('div');
+    toast.className = `p-4 text-white rounded-lg shadow-xl min-w-80 transition-all duration-300 transform opacity-0 translate-y-2 ${bgColor}`;
+    toast.textContent = message;
+
+    // 3. Append to container
+    container.appendChild(toast);
+
+    // 4. Animate it in (after a short delay to allow for reflow)
+    setTimeout(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+    }, 10);
+
+    // 5. Auto-remove after 5 seconds
+    setTimeout(() => {
+        // Animate it out
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+
+        // Remove from DOM after transition
+        toast.addEventListener('transitionend', () => toast.remove());
+    }, 5000);
+}
+    </script>
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-3">
+    </div>
+</body>
+</html>
